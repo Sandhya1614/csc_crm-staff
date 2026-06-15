@@ -1,0 +1,240 @@
+{% extends 'staff/base.html' %}
+{% load static %}
+{% block content %}
+
+
+
+<!-- ===== HEADER ===== -->
+<div class="doc-top-header">
+    <div>
+        <h1><i class="fa fa-folder-open" style="margin-right:8px;"></i>Document Vault</h1>
+        <p>Manage and verify staff documents</p>
+    </div>
+    <div class="doc-header-buttons">
+        <a href="{% url 'overview' staff.id %}" class="doc-back-btn">
+            <i class="fa fa-arrow-left" style="margin-right:6px;"></i> Back to Overview
+        </a>
+    </div>
+</div>
+
+
+<!-- ===== MESSAGES ===== -->
+{% if messages %}
+<div class="doc-messages">
+    {% for message in messages %}
+    <div class="doc-alert {% if message.tags == 'success' %}success{% else %}error{% endif %}">
+        <i class="fa {% if message.tags == 'success' %}fa-check-circle{% else %}fa-exclamation-circle{% endif %}"></i>
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- ===== PROFILE STRIP ===== -->
+<div class="doc-profile-strip">
+    <div class="doc-avatar">
+        {% if staff.profile_photo %}
+            <img src="{{ staff.profile_photo.url }}" alt="{{ staff.first_name }}">
+        {% else %}
+            {{ staff.get_initials }}
+        {% endif %}
+    </div>
+    <div class="doc-profile-info">
+        <h2>{{ staff.first_name }} {{ staff.last_name }}</h2>
+        <p>{{ staff.role }} &middot; {{ staff.employee_id }}</p>
+        <div class="doc-profile-badges">
+            <span class="doc-badge doc-badge-dept">{{ staff.department }}</span>
+            <span class="doc-badge doc-badge-{% if staff.status == 'active' %}active{% else %}inactive{% endif %}">
+                {{ staff.get_status_display }}
+            </span>
+        </div>
+    </div>
+</div>
+
+{% comment %} <!-- ===== STAT CARDS ===== -->
+<div class="doc-stats-row">
+    <div class="doc-stat-card">
+        <div class="doc-stat-icon total"><i class="fa fa-folder"></i></div>
+        <div class="doc-stat-info">
+            <p>Total Documents</p>
+            <h3>{{ total_count }}</h3>
+        </div>
+    </div>
+    <div class="doc-stat-card">
+        <div class="doc-stat-icon verified"><i class="fa fa-shield-check"></i></div>
+        <div class="doc-stat-info">
+            <p>Verified</p>
+            <h3>{{ verified_count }}</h3>
+        </div>
+    </div>
+    <div class="doc-stat-card">
+        <div class="doc-stat-icon pending"><i class="fa fa-clock"></i></div>
+        <div class="doc-stat-info">
+            <p>Pending</p>
+            <h3>{{ pending_count }}</h3>
+        </div>
+    </div>
+    <div class="doc-stat-card">
+        <div class="doc-stat-icon rejected"><i class="fa fa-times-circle"></i></div>
+        <div class="doc-stat-info">
+            <p>Rejected</p>
+            <h3>{{ rejected_count }}</h3>
+        </div>
+    </div>
+</div> {% endcomment %}
+
+<!-- ===== MAIN LAYOUT ===== -->
+<div class="doc-main-layout" id="docMainLayout">
+
+    <!-- ===== LEFT: DOCUMENT LIST ===== -->
+    <div class="doc-vault-card">
+        <div class="doc-vault-header">
+            <h2><i class="fa fa-folder-open"></i> Document Vault</h2>
+            <div class="doc-vault-header-right">
+                <span class="doc-count-badge">{{ total_count }} files</span>
+                <button class="doc-upload-trigger-btn" onclick="showUploadPanel()">
+                    <i class="fa fa-upload"></i> Upload Document
+                </button>
+            </div>
+        </div>
+
+        <div class="doc-list">
+            {% if documents %}
+                {% for doc in documents %}
+                <div class="doc-item">
+
+                    <!-- File Icon -->
+                    {% with ext=doc.get_file_extension %}
+                    <div class="doc-file-icon
+                        {% if ext == 'PDF' %}pdf
+                        {% elif ext == 'DOC' or ext == 'DOCX' %}word
+                        {% elif ext == 'JPG' or ext == 'JPEG' or ext == 'PNG' %}image
+                        {% else %}other{% endif %}">
+                        <i class="fa {{ doc.get_file_icon }}"></i>
+                    </div>
+                    {% endwith %}
+
+                    <!-- Info -->
+                    <div class="doc-item-info">
+                        <div class="doc-item-name">{{ doc.document_name }}</div>
+                        <div class="doc-item-meta">
+                            <span><i class="fa fa-tag" style="margin-right:3px;"></i>{{ doc.get_document_type_display }}</span>
+                            <span><i class="fa fa-calendar" style="margin-right:3px;"></i>{{ doc.uploaded_at|date:"d M Y" }}</span>
+                            <span><i class="fa fa-file" style="margin-right:3px;"></i>{{ doc.get_file_extension }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Status Badge -->
+                    <span class="doc-status-badge {{ doc.status }}">
+                        {% if doc.status == 'verified' %}<i class="fa fa-check" style="margin-right:3px;"></i>{% endif %}
+                        {% if doc.status == 'pending' %}<i class="fa fa-clock" style="margin-right:3px;"></i>{% endif %}
+                        {% if doc.status == 'rejected' %}<i class="fa fa-times" style="margin-right:3px;"></i>{% endif %}
+                        {{ doc.get_status_display }}
+                    </span>
+
+                    <!-- Status Change -->
+                    <form method="post" action="{% url 'update_document_status' doc.id %}" style="display:inline;">
+                        {% csrf_token %}
+                        <select name="status" class="doc-status-select" onchange="this.form.submit()" title="Change status">
+                            <option value="pending" {% if doc.status == 'pending' %}selected{% endif %}>Pending</option>
+                            <option value="verified" {% if doc.status == 'verified' %}selected{% endif %}>Verified</option>
+                            <option value="rejected" {% if doc.status == 'rejected' %}selected{% endif %}>Rejected</option>
+                        </select>
+                    </form>
+
+                    <!-- Actions -->
+                    <div class="doc-item-actions">
+                        <a href="{{ doc.file.url }}" target="_blank" class="doc-action-btn view" title="View Document">
+                            <i class="fa fa-eye"></i>
+                        </a>
+                        <button 
+                            class="doc-action-btn delete" 
+                            title="Delete Document"
+                            onclick="openDeleteModal({{ doc.id }}, '{{ doc.document_name|escapejs }}')"
+                        >
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="doc-empty">
+                <i class="fa fa-folder-open"></i>
+                <p>No documents uploaded yet for <strong>{{ staff.first_name }} {{ staff.last_name }}</strong></p>
+                <p style="font-size:13px;margin-top:6px;">Click <strong>Upload Document</strong> to add documents.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ===== RIGHT: UPLOAD PANEL (hidden by default) ===== -->
+    <div class="doc-upload-card" id="uploadPanel">
+        <div class="doc-upload-header">
+            <h2><i class="fa fa-upload"></i> Upload Document</h2>
+            <button class="doc-upload-close" onclick="hideUploadPanel()" title="Close">&times;</button>
+        </div>
+        <div class="doc-upload-body">
+
+            <!-- Drop zone + auto-submit form -->
+            <form method="post" enctype="multipart/form-data" id="uploadForm">
+                {% csrf_token %}
+
+                <div class="doc-dropzone" id="dropzone">
+                    <input type="file" name="file" id="fileInput"
+                           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                           onchange="onFileSelected(this)">
+                    <i class="fa fa-cloud-upload-alt"></i>
+                    <p><strong>Click to browse</strong> or drag &amp; drop</p>
+                    <p style="margin-top:4px;">PDF, DOC, DOCX, JPG, PNG</p>
+                </div>
+
+                <div class="doc-file-selected" id="fileSelected">
+                    <i class="fa fa-check-circle"></i>
+                    <span id="fileName"></span>
+                </div>
+
+                <div class="doc-detected-type" id="detectedType">
+                    <i class="fa fa-magic"></i>
+                    <span id="detectedTypeName"></span>
+                </div>
+
+                {% comment %} <div class="doc-form-group">
+                    <label class="doc-form-label">Notes <span style="color:#6b7280;font-weight:400;">(optional)</span></label>
+                    <textarea name="notes" class="doc-form-control" rows="2"
+                              placeholder="Optional notes about this document..."></textarea>
+                </div> {% endcomment %}
+            </form>
+
+            <!-- Uploading state -->
+            <div class="doc-uploading-state" id="uploadingState">
+                <div class="doc-spinner"></div>
+                <span>Uploading document…</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ===== DELETE MODAL ===== -->
+<div class="doc-modal-overlay" id="deleteModal">
+    <div class="doc-modal">
+        <i class="fa fa-trash-alt"></i>
+        <h3>Delete Document?</h3>
+        <p id="deleteModalText">Are you sure you want to delete this document? This action cannot be undone.</p>
+        <div class="doc-modal-btns">
+            <button class="doc-modal-btn cancel" onclick="closeDeleteModal()">Cancel</button>
+            <form method="post" id="deleteForm" style="margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="doc-modal-btn confirm">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+{% block extra_js %}
+    <script src="{% static 'js/staff_js/documents.js' %}"></script>
+{% endblock %}
+
+
+{% endblock %}
